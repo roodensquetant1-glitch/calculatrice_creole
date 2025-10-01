@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ht">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kalkilatris Avanse</title>
+  <meta name="theme-color" content="#2f9edb">
+
+  <link rel="manifest" href="data:application/manifest+json,{ 
+    &quot;name&quot;: &quot;Kalkilatris Avanse&quot;,
+    &quot;short_name&quot;: &quot;Kalkilatris&quot;,
+    &quot;start_url&quot;: &quot;index.html&quot;,
+    &quot;display&quot;: &quot;standalone&quot;,
+    &quot;background_color&quot;: &quot;#ffffff&quot;,
+    &quot;theme_color&quot;: &quot;#2f9edb&quot;
+  }">
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: #f5f5f5;
+      margin: 0;
+    }
+    .calculator {
+      width: 380px;
+      background: #fff;
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    }
+    .display {
+      height: 70px;
+      background: #f0f0f0;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      padding: 10px;
+      text-align: right;
+      font-size: 22px;
+      overflow-x: auto;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+    button {
+      height: 55px;
+      border: none;
+      border-radius: 8px;
+      font-size: 18px;
+      color: #fff;
+      background: #2f9edb;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover { background: #1e82b6; }
+    .operator { background: #3a8fcf; }
+    .clear { background: #e74c3c; }
+    .wide { grid-column: span 2; }
+    .func { background: #4bc0a8; }
+
+    /* Avanse toggle */
+    .advanced { display: none; margin-top: 10px; }
+    .toggle-btn { background:#ff9800; }
+  </style>
+</head>
+<body>
+  <div class="calculator">
+    <div id="display" class="display"></div>
+
+    <div class="grid">
+      <button class="clear" data-action="clear">C</button>
+      <button data-action="back">←</button>
+      <button class="operator" data-value="/">÷</button>
+      <button class="operator" data-value="*">×</button>
+      <button class="operator" data-value="-">−</button>
+
+      <button data-value="7">7</button>
+      <button data-value="8">8</button>
+      <button data-value="9">9</button>
+      <button class="operator" data-value="+">+</button>
+      <button class="func" data-action="percent">%</button>
+
+      <button data-value="4">4</button>
+      <button data-value="5">5</button>
+      <button data-value="6">6</button>
+      <button class="func" data-action="sign">+/-</button>
+      <button data-value=".">.</button>
+
+      <button data-value="1">1</button>
+      <button data-value="2">2</button>
+      <button data-value="3">3</button>
+      <button class="wide operator" data-action="equals">=</button>
+      <button class="wide" data-value="0">0</button>
+    </div>
+
+    <!-- Bouton pou montre/ferme fonksyon avanse -->
+    <button id="toggleAdvanced" class="toggle-btn" style="margin-top:15px; width:100%">Fonksyon Avanse</button>
+
+    <!-- Fonksyon avanse yo -->
+    <div class="advanced" id="advancedPanel">
+      <div class="grid">
+        <button class="func" data-action="sqrt">√</button>
+        <button class="func" data-action="cbrt">∛</button>
+        <button class="func" data-action="pow2">x²</button>
+        <button class="func" data-action="pow3">x³</button>
+        <button class="func" data-action="pow">xʸ</button>
+
+        <button class="func" data-action="fact">n!</button>
+        <button class="func" data-action="pi">π</button>
+        <button class="func" data-action="e">e</button>
+        <button class="func" data-action="sin">sin</button>
+        <button class="func" data-action="cos">cos</button>
+
+        <button class="func" data-action="tan">tan</button>
+        <button class="func" data-action="log">log</button>
+        <button class="func" data-action="ln">ln</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const display = document.getElementById('display');
+    let expr = '';
+
+    function updateDisplay() {
+      display.textContent = expr || '0';
+    }
+
+    function factorial(n) {
+      if (n < 0) return NaN;
+      if (n === 0 || n === 1) return 1;
+      let res = 1;
+      for (let i = 2; i <= n; i++) res *= i;
+      return res;
+    }
+
+    function toJSExpression(s) {
+      let t = s.replace(/÷/g, '/').replace(/×/g, '*').replace(/−/g, '-');
+      t = t.replace(/\^/g, '**');
+      t = t.replace(/(\d+(\.\d+)?)%/g, '($1/100)');
+      return t;
+    }
+
+    function safeEval(jsExpr) {
+      try {
+        const result = Function('"use strict"; return (' + jsExpr + ')')();
+        if (!isFinite(result)) throw new Error();
+        return result;
+      } catch {
+        throw new Error("Erreur");
+      }
+    }
+
+    document.querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const val = btn.getAttribute("data-value");
+        const action = btn.getAttribute("data-action");
+
+        if (val !== null) {
+          expr += val;
+          updateDisplay();
+          return;
+        }
+
+        if (action) {
+          switch(action) {
+            case "clear": expr = ""; break;
+            case "back": expr = expr.slice(0,-1); break;
+            case "sqrt": expr += "Math.sqrt("; break;
+            case "cbrt": expr += "Math.cbrt("; break;
+            case "pow2": expr += "**2"; break;
+            case "pow3": expr += "**3"; break;
+            case "pow": expr += "**"; break;
+            case "fact":
+              try { expr = String(factorial(parseFloat(expr))); }
+              catch { expr = "Erreur"; }
+              break;
+            case "pi": expr += Math.PI; break;
+            case "e": expr += Math.E; break;
+            case "sin": expr += "Math.sin("; break;
+            case "cos": expr += "Math.cos("; break;
+            case "tan": expr += "Math.tan("; break;
+            case "log": expr += "Math.log10("; break;
+            case "ln": expr += "Math.log("; break;
+            case "percent": expr += "%"; break;
+            case "sign": expr = expr.startsWith("-") ? expr.slice(1) : "-" + expr; break;
+            case "equals":
+              try {
+                const result = safeEval(toJSExpression(expr));
+                expr = String(result);
+              } catch { expr = "Erreur"; }
+              break;
+          }
+          updateDisplay();
+        }
+      });
+    });
+
+    updateDisplay();
+
+    // Bouton toggle pou avanse yo
+    document.getElementById("toggleAdvanced").addEventListener("click", () => {
+      const panel = document.getElementById("advancedPanel");
+      panel.style.display = panel.style.display === "none" || panel.style.display === "" ? "block" : "none";
+    });
+
+    // Service worker inline
+    if ("serviceWorker" in navigator) {
+      const swCode = `
+        const CACHE_NAME = "kalkilatris-cache-v1";
+        const FILES_TO_CACHE = ["index.html"];
+        self.addEventListener("install", e => {
+          e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(FILES_TO_CACHE)));
+          self.skipWaiting();
+        });
+        self.addEventListener("activate", e => {
+          e.waitUntil(caches.keys().then(keys => Promise.all(keys.map(k => k!==CACHE_NAME && caches.delete(k)))));
+          self.clients.claim();
+        });
+        self.addEventListener("fetch", e => {
+          e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+        });
+      `;
+      const blob = new Blob([swCode], { type: "application/javascript" });
+      const swUrl = URL.createObjectURL(blob);
+      navigator.serviceWorker.register(swUrl);
+    }
+  </script>
+</body>
+</html>
